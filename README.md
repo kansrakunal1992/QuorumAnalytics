@@ -40,11 +40,30 @@ Reads the events added by the first-screen work in the main app. Nothing to conf
 
 Event names and properties it reads: `starter_picked` (`placement` = `quick_start` for the pills, `inline` for the example sentences removed in round 4, none for the older "More examples" list; `example`; `position` = `below` or `above`), `starter_opened`, `decision_prefill_loaded`, `intro_video_opened`, and `decision_started` (`prefilled`, `prefill_edited`).
 
+### Website, verdict, save and skipped-answer tracking (Dec 2026)
+
+Reads the events added by the Dec 2026 app and website updates. Nothing to configure and no SQL to run; all of it is aggregate counts, and every row says "Not measured yet" until its event first appears.
+
+| Where | What it shows |
+|---|---|
+| **The journey, block 1, rows W1 and W2** | Website opens (`site_view`) and taps on any button that links into the app (`site_cta_click` with `target = app`). Anonymous: the website sends a page name, a button name, a device class and campaign tags, with no cookie and no id. "About N different visitors" uses the same daily visitor hash as the app's anonymous visits |
+| **Block 1, cookie rows** | Now read "Chose Accept all" / "Chose Essential only" / "Did not answer". A choice made on the website carries over to the app, so these rows count only people who chose in the app |
+| **Block 2, rows 3a and 3b** | Pressed Convene without saying where they were leaning, and without picking a priority (both are optional now). From `council_launch_requested` (`lean_saved`, `priority_saved`) |
+| **Block 3, rows 14 to 17** | Saw the verdict on screen (`verdict_shown`), tapped Save record (`record_save_clicked`), the save worked (`record_saved`, with `record_save_failed` as a note), and was offered the optional tour (`tour_offer_shown`, with `tour_offer_accepted`) |
+| **Who arrives, "Which website buttons"** | Each website button by its placement tag (`utm_content`): taps counted on the website next to arrivals counted in the app from the same tag |
+| **Speed and errors** | New: typical wait from opening the result page to the finished verdict (`verdict_shown.ms_to_verdict`, only for runs that streamed in front of the person) |
+| **The front door** | New groups "The website" and "After the verdict" with friendly labels |
+| **The journey, block 1, rows h2 to h5 (11 Dec)** | The first-visit brand film (`intro_started`, `intro_skipped` with the typical skip time from `ms_watched`, `intro_completed`) and taps on the rotating example's refresh (`starter_cycled`). Visitors who never touch the cookie banner see the film again in each new browser session, so one person can count more than once |
+
+Event names and properties it reads: `site_view`, `site_cta_click` (`cta`, `target`, `page`, `utm_*`), `verdict_shown` (`live`, `ms_to_verdict`), `record_save_clicked`, `record_saved`, `record_save_failed`, `tour_offer_shown`, `tour_offer_accepted`, `tour_offer_dismissed`, `intro_started`, `intro_skipped`, `intro_completed`, `starter_cycled`, and the existing `council_launch_requested` (`lean_saved`, `priority_saved`).
+
+Two timings, kept separate on purpose: time to the first useful reply is the existing "typical wait for the first reply of a chat"; time to the full verdict is the new "result page to finished verdict" figure. The old "about a minute" screen copy now says "usually under a minute"; check this figure before changing it again.
+
 **Compare before and after.** Set `RELEASE_MARKERS` in Railway to the real deploy dates, for example
 `RELEASE_MARKERS=YYYY-MM-DD:First screen round 1,YYYY-MM-DD:Pills, voice and faster replies,YYYY-MM-DD:Round 4 simpler screen`
 and the charts and the before/after check will draw a line on each day. With under about 100 visits a week, treat any rate change as a hint until a few weeks of data are in.
 
-**Not measured yet** (the main app does not send an event for them): voice input use, the slim cookie bar versus the full banner, and anyone's time on the page before leaving. Each is one `track()` line in the app if you want it.
+**Not measured yet** (the apps do not send an event for them): voice input use, and anyone's time on the page before leaving. Each is one `track()` line in the app if you want it.
 
 **Privacy.** Every query is an aggregate (counts and dates). The dashboard never selects decision text,
 message content, notes or insight text, and does not list individual users. Every query also runs inside a

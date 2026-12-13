@@ -100,6 +100,12 @@ const EVENT_LABELS = {
   paid_conversion: 'Paid conversion', gate_arm_assigned: 'Sign-in gate experiment assigned',
   decision_prefill_loaded: 'Opened with text from a link', starter_picked: 'Picked a starting point',
   starter_opened: 'Opened “More examples”', intro_video_opened: 'Opened the intro video',
+  // Dec 2026
+  intro_started: 'Intro film started', intro_skipped: 'Intro film skipped', intro_completed: 'Intro film watched to the end',
+  starter_cycled: 'Tried another example', front_door_section_opened: 'Opened a front-door section',
+  site_view: 'Website visits', site_cta_click: 'Website button taps', verdict_shown: 'Verdict on screen',
+  record_save_clicked: 'Tapped “Save record”', record_saved: 'Record saved', record_save_failed: 'Save failed',
+  tour_offer_shown: 'Tour offered', tour_offer_accepted: 'Took the tour', tour_offer_dismissed: 'Said no to the tour',
 }
 // First-screen starting points (Nov 2026). Ids come from the app; unknown ids are shown as they are.
 const PLACEMENT_LABELS = { quick_start: 'One-tap start (the pills)', inline: 'Example sentence (removed in round 4)', more_examples: '“More examples” list' }
@@ -110,7 +116,9 @@ const STARTER_LABELS = {
 const POSITION_LABELS = { below: 'under the button', above: 'before the box' }
 const EVENT_GROUPS = [
   ['Decision flow', ['landing_view', 'decision_started', 'decision_checkpointed', 'decision_completed', 'another_decision_clicked']],
-  ['First screen', ['decision_prefill_loaded', 'starter_picked', 'starter_opened', 'intro_video_opened']],
+  ['The website', ['site_view', 'site_cta_click']],
+  ['First screen', ['decision_prefill_loaded', 'starter_picked', 'starter_opened', 'starter_cycled', 'front_door_section_opened', 'intro_video_opened', 'intro_started', 'intro_skipped', 'intro_completed']],
+  ['After the verdict', ['verdict_shown', 'record_save_clicked', 'record_saved', 'record_save_failed', 'tour_offer_shown', 'tour_offer_accepted', 'tour_offer_dismissed']],
   ['Sign-in', ['auth_prompt_seen', 'auth_started', 'magic_link_requested', 'auth_skipped', 'auth_completed']],
   ['Coming back', ['return_visit', 'review_date_chosen', 'habit_saved', 'park_started', 'park_saved', 'observation_seen', 'tally_seen',
     'install_prompt_seen', 'install_prompt_accepted', 'notification_opted_in', 'mirror_viewed']],
@@ -313,15 +321,21 @@ function funnel(D, days) {
   if (v) {
     const none = Math.max(0, v.consent_shown - v.consent_accepted - v.consent_rejected)
     const vis = v.visitors_hash ? `about ${fmt(v.visitors_est)} different visitors` : `${fmt(v.visitors_est)} visitors we can recognise${v.unidentified_views ? `, plus ${fmt(v.unidentified_views)} views from people we cannot tell apart` : ''}`
-    parts.push(block('1. At the front door', 'Counted in visits to the home page. The percentage on “saw the cookie banner” is out of visits; on accepted, declined and did not answer it is out of banners shown.', h('div', { class: 'fun' },
+    parts.push(block('1. At the front door', 'Counted in visits to the home page. The percentage on “saw the cookie banner” is out of visits; on “Accept all”, “Essential only” and did not answer it is out of banners shown. Rows W1 and W2 come from the marketing website (quorumvault.org) and are counted separately from the app\u2019s home page.', h('div', { class: 'fun' },
+      funRow('W1', 'Opened the website', 'Every time the marketing website\u2019s home page was opened. Anonymous: no cookie or id, so the same person can count more than once.', v.site_views, v.site_views, { m: mm('site_view'), extra: v.site_visitors_hash ? `about ${fmt(v.site_visitors_hash)} different visitors` : null }),
+      funRow('W2', 'Tapped a button that goes to the app', 'Any link from the website into Quorum (“Bring a real decision”, the phone button, the six decision tiles). The table under “Who arrives” shows each button.', v.site_app_clicks, v.site_views, { m: mm('site_cta_click') }),
       funRow('a', 'Visited the home page', 'Every time someone opened Quorum. The same person can visit more than once.', v.landing_views, v.landing_views, { extra: vis }),
       funRow('b', 'Saw the cookie banner', 'The banner asks whether Quorum may remember this browser. Without a yes, a returning visitor looks like a stranger.', v.consent_shown, v.landing_views, { m: mm('consent_shown') }),
-      funRow('c', 'Accepted cookies', 'Said yes, so Quorum can recognise them next time.', v.consent_accepted, v.consent_shown, { m: mm('consent_accepted') }),
-      funRow('d', 'Declined cookies', 'Said no. They can still use Quorum, but cannot be recognised later.', v.consent_rejected, v.consent_shown, { m: mm('consent_rejected') }),
+      funRow('c', 'Chose “Accept all”', 'Said yes, so Quorum can recognise them next time and keep their history on this device.', v.consent_accepted, v.consent_shown, { m: mm('consent_accepted') }),
+      funRow('d', 'Chose “Essential only”', 'Kept it to essential storage (the default). They can still use Quorum, but it cannot remember their history on that browser. A choice made on the website carries over, so this counts only people who chose in the app.', v.consent_rejected, v.consent_shown, { m: mm('consent_rejected') }),
       funRow('e', 'Did not answer the banner', 'Carried on without choosing. Their decisions have no identity attached.', none, v.consent_shown, { m: mm('consent_shown') }),
       funRow('f', 'Opened with text already in the box', 'A link (a post, a message) carried a scenario, so the box was filled in. They still had to edit or send it.', v.prefill_loaded, v.landing_views, { m: mm('decision_prefill_loaded') }),
       funRow('g', 'Tapped a one-tap start', 'Tapped Career, Money, Business and so on, which sends “It’s about my career.” as the first message. Counts taps, from the day the pills went live.', v.quick_start_taps, v.landing_views),
       funRow('h', 'Opened “More examples”', 'Opened the longer list of example questions.', v.more_examples_opened, v.landing_views),
+      funRow('h2', 'Saw the intro film', 'The short brand film that plays over the first screen for brand-new visitors. Counted when it starts. Visitors who never touch the cookie banner see it again in each new browser session, so one person can count more than once.', v.intro_started, v.landing_views, { m: mm('intro_started') }),
+      funRow('h3', 'Skipped the intro film', 'Skipped before the end. The typical point they skipped at is a hint about where it loses people.', v.intro_skipped, v.intro_started, { extra: v.intro_skipped && v.intro_skip_ms_p50 != null ? `Typical skip after ${secs(Number(v.intro_skip_ms_p50))}.` : null }),
+      funRow('h4', 'Watched the intro film to the end', 'Let it play through.', v.intro_completed, v.intro_started),
+      funRow('h5', 'Tried another example', 'Tapped the refresh beside “Try this one” on the front door. Counts taps, not people.', v.starter_cycled, v.landing_views, { m: mm('starter_cycled') }),
       funRow('i', 'Opened the intro video', 'Tapped “Watch the intro”. Nothing plays until they do.', v.intro_video_opened, v.landing_views, { m: mm('intro_video_opened'), extra: videoNote(S.video_effect) })),
       starterTable(S.starter_detail)))
   }
@@ -341,6 +355,8 @@ function funnel(D, days) {
       funRow(1, 'Started a chat', 'Sent a first message about a decision: typed, spoken, sent from a link, or tapped as a kind of decision.', B, B, { extra: startedHow(v, val(S.funnel_first_message)) }),
       funRow(2, 'Reached the confirm screen', 'The chat wrapped up and Quorum showed a short summary to check.', c.summary, B, { m: mSum, lost: lostAt.summary }),
       funRow(3, 'Tapped “Convene the Council”', 'Confirmed the summary and asked the six advisors to weigh in.', c.launched, B, { m: mLaunch, lost: lostAt.launched }),
+      funRow('3a', 'Skipped “where are you leaning?”', 'Pressed Convene without saying where they were leaning. Optional since Dec 2026; a skip is not the same as “Not sure yet”, which is a choice. Out of chats that tapped Convene.', c.lean_skipped, c.launched),
+      funRow('3b', 'Skipped “what matters most?”', 'Pressed Convene without picking a priority (business decisions now offer Revenue, Customer retention and Execution risk). Counted from the day the question became optional.', c.priority_skipped, c.launched),
       funRow(4, 'Reached the sign-in step', 'Asked to sign in just before the Council starts. Only people who were not already signed in see this.', c.gate, B, { m: mGate, extra: gateExtra }),
       funRow(5, 'The Council started', 'At least one advisor began answering.', c.council_started, B, { lost: lostAt.council_started }),
       funRow(6, 'The Council finished', 'The advisors all spoke and the summary was written.', c.finished, B, { lost: lostAt.finished }))))
@@ -355,12 +371,16 @@ function funnel(D, days) {
       funRow(10, 'Set a date to review it', 'Chose when Quorum should check back on how it went.', c.review_set, c.council_started),
       funRow(11, 'Opened their saved Record', 'Came back to look at the saved record of the decision.', c.record_opened, c.council_started, { m: mm('record_viewed') }),
       funRow(12, 'Recorded how it turned out', 'Came back later and said what happened.', c.outcome, c.council_started),
-      funRow(13, 'Shared the record', 'Sent the record to someone else.', c.shared, c.council_started))))
+      funRow(13, 'Shared the record', 'Sent the record to someone else.', c.shared, c.council_started),
+      funRow(14, 'Saw the verdict on screen', 'The page recorded that the verdict finished in front of them (the “finished” row above is the server\u2019s view). Counted from the day this event shipped.', c.verdict_seen, c.council_started, { m: mm('verdict_shown') }),
+      funRow(15, 'Tapped “Save record”', 'The one Save button under the verdict.', c.save_clicked, c.council_started, { m: mm('record_save_clicked') }),
+      funRow(16, 'The record was saved', 'The save went through and the record page opened.', c.save_done, c.save_clicked || c.council_started, { m: mm('record_saved'), extra: c.save_failed ? `${fmt(c.save_failed)} saw “couldn\u2019t save just now”.` : null }),
+      funRow(17, 'Was offered the tour', 'The optional “take a 30-second tour” chip appeared after their first verdict.', c.tour_offered, c.council_started, { m: mm('tour_offer_shown'), extra: c.tour_offered ? `${fmt(c.tour_accepted)} of them took it (${pct(c.tour_accepted, c.tour_offered)}).` : null }))))
 
     // ----- plain-language "what stands out" -----
     const notes = []
     if (drops.length) { const top = drops.sort((a, b) => b.d - a.d)[0]; notes.push(`The biggest drop is between “${top.from}” and “${top.to}”: ${fmt(top.d)} of ${fmt(top.of)} chats (${pct(top.d, top.of)}) stopped there.`) }
-    if (v && v.consent_shown >= 5) notes.push(`Of ${fmt(v.consent_shown)} cookie banners shown, ${pct(v.consent_accepted, v.consent_shown)} were accepted, ${pct(v.consent_rejected, v.consent_shown)} declined and ${pct(Math.max(0, v.consent_shown - v.consent_accepted - v.consent_rejected), v.consent_shown)} were never answered.`)
+    if (v && v.consent_shown >= 5) notes.push(`Of ${fmt(v.consent_shown)} cookie banners shown, ${pct(v.consent_accepted, v.consent_shown)} chose “Accept all”, ${pct(v.consent_rejected, v.consent_shown)} chose “Essential only” and ${pct(Math.max(0, v.consent_shown - v.consent_accepted - v.consent_rejected), v.consent_shown)} were never answered.`)
     if (c.gate) notes.push(`${fmt(c.gate)} people reached the sign-in step before the Council and ${fmt(c.gate_passed)} (${pct(c.gate_passed, c.gate)}) continued.`)
     if (c.council_started >= 5) notes.push(`Of ${fmt(c.council_started)} Councils that started, ${pct(c.pushback, c.council_started)} drew a pushback, ${pct(c.locked, c.council_started)} were locked in, and ${pct(c.review_set, c.council_started)} had a review date set.`)
     if (notes.length) parts.unshift(h('div', { class: 'stands' }, h('h3', null, 'What stands out'), h('ul', null, notes.map(t => h('li', null, t)))))
@@ -564,7 +584,7 @@ const DEVICE_LABELS = { ios: 'iPhone / iPad', android: 'Android', desktop: 'Comp
 const INAPP_LABELS = { none: 'Normal browser', instagram: 'Instagram app', facebook: 'Facebook app', whatsapp: 'WhatsApp', linkedin: 'LinkedIn app', twitter: 'X / Twitter app', other_webview: 'Another app', unknown: 'Not recorded' }
 
 function arrivals(D, days) {
-  const S = D.sections, ch = rowsOf(S.channels), dv = rowsOf(S.devices), v = val(S.funnel_visits)
+  const S = D.sections, ch = rowsOf(S.channels), dv = rowsOf(S.devices), v = val(S.funnel_visits), sb = rowsOf(S.site_buttons)
   const tagged = ch.some(r => r.source !== 'direct / unknown'), recorded = dv.some(r => r.device !== 'unknown')
   const inShare = v && v.landing_views ? v.in_app_views / v.landing_views : 0
   const googleInApp = dv.filter(r => r.in_app !== 'none' && r.in_app !== 'unknown').reduce((a, r) => a + r.google_tries, 0)
@@ -575,6 +595,8 @@ function arrivals(D, days) {
         ch.map(r => [r.source, r.medium || '–', r.campaign || '–', r.content || '–', fmt(r.views), fmt(r.prefilled), `${fmt(r.started)}${r.views ? ` (${pct(r.started, r.views)})` : ''}`, fmt(r.gate), fmt(r.paywall), fmt(r.paid)]), [4, 5, 6, 7, 8, 9]) : empty('Not measured yet. Sources appear once the latest update is live.')) : errBox('Channels', S.channels),
       S.channels?.ok && ch.length >= 30 ? h('p', { class: 'small muted' }, 'Showing the 30 busiest links. Narrow the date range to see the rest.') : null,
       S.channels?.ok && ch.length && !tagged ? h('p', { class: 'small muted' }, 'No campaign tags yet. Add ?utm_source=... to the links you share so each channel shows up here.') : null),
+    block('Which website buttons', 'Each button on quorumvault.org that links into the app, by its placement tag (utm_content): taps counted on the website next to arrivals counted in the app from the same tag. A tap with no arrival can be a blocked tab or a page closed before it loaded, so read the gap as a hint, not as people lost.',
+      S.site_buttons?.ok ? (sb.length ? table(['Button (placement tag)', 'Taps on the website', 'Arrivals in the app'], sb.map(r => [r.cta, fmt(r.clicks), fmt(r.arrivals)]), [1, 2]) : empty('Not measured yet. Website taps appear once the updated website is live.')) : errBox('Website buttons', S.site_buttons)),
     block('Which phones and apps', 'Visits by device and the app they were opened in.',
       S.devices?.ok ? (dv.length && recorded ? h('div', null,
         inShare >= 0.05 ? h('div', { class: 'stands' }, h('ul', null, h('li', null, `${pct(v.in_app_views, v.landing_views)} of visits were opened inside another app (Instagram, Facebook, WhatsApp and similar). Google sign-in is blocked there, so people see an email option instead.${googleInApp ? ` ${fmt(googleInApp)} still tried Google from inside an app.` : ''}`))) : null,
@@ -606,7 +628,7 @@ const secs = ms => (ms == null ? '–' : ms >= 10_000 ? `${Math.round(ms / 1000)
 
 function reliability(D, days) {
   const S = D.sections, lat = val(S.latency), errs = rowsOf(S.client_errors)
-  const hasLat = lat && (lat.api_n || lat.convene_n || lat.confirm_n)
+  const hasLat = lat && (lat.api_n || lat.convene_n || lat.confirm_n || lat.verdict_n)
   return section('Speed and errors', `How long people wait, and what went wrong, for ${PL}.`,
     'Waits are measured from the person’s side: from sending a message to the reply appearing. Only replies that showed tap-answer cards are timed, and the first reply is split from later ones because they behave differently (later replies got faster in the Nov 2026 speed-up, so compare before and after it with a release marker). “Convene to first advisor” skips anyone who was asked to sign in, so it measures the AI, not the sign-in. Errors are failures the person experienced; each kind is capped per visit so a retry loop cannot flood the count. Both start counting once the latest update is live.',
     block('How long people wait', null,
@@ -615,6 +637,7 @@ function reliability(D, days) {
         lat.api_first_n ? { v: secs(Number(lat.api_first_p50)), l: `typical wait for the first reply of a chat (${fmt(lat.api_first_n)} replies)` } : null,
         lat.api_later_n ? { v: secs(Number(lat.api_later_p50)), l: `typical wait for later replies (${fmt(lat.api_later_n)} replies)` } : null,
         lat.convene_n ? { v: secs(lat.convene_p50 == null ? null : Number(lat.convene_p50) * 1000), l: `typical wait from “Convene” to the first advisor (slowest 1 in 20: ${secs(Number(lat.convene_p95) * 1000)}, ${fmt(lat.convene_n)} Councils)` } : null,
+        lat.verdict_n ? { v: secs(Number(lat.verdict_p50)), l: `typical wait from opening the result page to the finished verdict (slowest 1 in 20: ${secs(Number(lat.verdict_p95))}, ${fmt(lat.verdict_n)} verdicts that streamed live)` } : null,
         lat.confirm_n ? { v: secs(Number(lat.confirm_p50)), l: `typical time spent on the confirm screen (${fmt(lat.confirm_n)} people)` } : null]) : empty('Not measured yet. This appears once the latest update is live.')) : errBox('Speed', S.latency)),
     block('What went wrong', 'Failures people ran into, most common first.',
       S.client_errors?.ok ? (errs.length ? table(['Where', 'What happened', 'Times', 'People or visits affected'], errs.map(r => [WHERE_LABELS[r.place] || r.place, KIND_LABELS[r.kind] || r.kind, fmt(r.n), fmt(r.affected)]), [2, 3]) : empty('No errors recorded in this period. That is good news, or tracking has not started yet.')) : errBox('Errors', S.client_errors)))
